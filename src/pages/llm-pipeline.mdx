@@ -2,11 +2,15 @@
 description: "Generating multiple-choice questions from an LLM, validating them against a strict Zod schema, and failing over from OpenAI to Gemini."
 ---
 
+import { Lab, Blueprint } from '../labs/Portal'
+
 # LLM Orchestration
 
 Generates multiple-choice questions from an LLM, validates them against a strict Zod schema, and fails over from OpenAI to Gemini when the primary model breaks.
 
 Code: [github.com/sudhanshu1402/llm-assessment-pipeline](https://github.com/sudhanshu1402/llm-assessment-pipeline)
+
+<Lab system="llm-pipeline" />
 
 ## The problem
 
@@ -17,6 +21,8 @@ One provider means one outage stops the feature. That's an availability problem,
 Almost-valid output is worse, because it succeeds. A question with zero correct answers, or three, parses as JSON and stores cleanly and is discovered by a candidate sitting an assessment. That's a correctness problem, and it's solved by refusing to accept the shape, not by retrying.
 
 ## Architecture
+
+<Blueprint>
 
 ```mermaid
 graph TB
@@ -33,6 +39,8 @@ graph TB
     style Fallback fill:#4285f4,color:#fff
     style Parser fill:#dc2626,color:#fff
 ```
+
+</Blueprint>
 
 The failover and the schema validation are real. The job queue is a mock in-process loop and persistence is a console log. Point it at a real queue like the [Distributed Queue Engine](/queue-engine) and a database to run it for real.
 
@@ -58,9 +66,9 @@ The `.refine()` on exactly one correct option is the assertion that earns its pl
 
 ## The decisions, and what they cost
 
-**Sequential failover, not parallel consensus.** `generateQuestion()` invokes the primary chain inside a `try`; on any throw it builds a second chain against Gemini and re-runs with identical inputs. Only one model's output is ever returned. Running both and comparing would catch more subtle quality problems and would also double cost on every single generation, add a merge policy nobody asked for, and make latency the max of two providers instead of the min. Sequential pays the second cost only when the first fails.
+**Sequential failover, not parallel consensus.** `generateQuestion()` invokes the primary chain inside a `try`; on any throw it builds a second chain against Gemini and re-runs with identical inputs. Only one model's output is ever returned. Running both and comparing would catch more subtle quality problems and would also double cost on every single generation, add a merge policy nobody asked for, and wait for the slower response. Sequential failover adds both waits when the primary fails. Sequential pays the second cost only when the first fails.
 
-**A different vendor for the fallback, on purpose.** A second OpenAI model shares an incident with the first. Gemini doesn't.
+**A different vendor for the fallback, on purpose.** A second model from the same vendor can share a provider outage. Using Gemini reduces that risk, though both paths still depend on the network and the same parser.
 
 **Validation on both paths.** The fallback output goes through the same parser. A fallback that skips validation to "at least return something" is how the correctness problem re-enters through the availability fix.
 
@@ -72,8 +80,8 @@ The `.refine()` on exactly one correct option is the assertion that earns its pl
 |---|---|
 | Primary rate-limited or times out | same inputs re-run against Gemini |
 | Primary returns malformed JSON | parse throws, treated as failure, falls over |
-| Model emits zero or three correct options | rejected by `.refine()`, nothing stored |
-| Difficulty outside the enum | rejected; the enum is case-sensitive |
+| Model emits zero or three correct options | rejected by `.refine()`, triggering fallback on the primary path |
+| Difficulty outside the enum | rejected by the case-sensitive enum, triggering fallback on the primary path |
 | Both providers fail | error reaches the caller, which logs and skips the job |
 
 ## Where this stops working

@@ -2,11 +2,15 @@
 description: "OpenTelemetry wiring for Node services: OTLP/gRPC traces, Pino logs stamped with the active trace, periodic metrics, and a shutdown that flushes."
 ---
 
+import { Lab, Blueprint } from '../labs/Portal'
+
 # Distributed Observability
 
 OpenTelemetry wiring for Node services: OTLP/gRPC traces, Pino logs stamped with the trace they happened in, periodic metrics, and a shutdown that actually flushes.
 
 Code: [github.com/sudhanshu1402/otel-sdk-node](https://github.com/sudhanshu1402/otel-sdk-node)
+
+<Lab system="tracing-sdk" />
 
 ## The problem
 
@@ -15,6 +19,8 @@ One request crosses five services. Without trace propagation and correlated logs
 This is a thin configuration layer over the official `@opentelemetry/sdk-node`, not a reimplementation. The value is entirely in the wiring, which is the part that's easy to get subtly wrong and hard to notice you got wrong: everything appears to work, and some spans are simply missing.
 
 ## Architecture
+
+<Blueprint>
 
 ```mermaid
 graph TB
@@ -34,6 +40,8 @@ graph TB
     style SDK fill:#2d3748,color:#fff
     style Collector fill:#4f46e5,color:#fff
 ```
+
+</Blueprint>
 
 ## Boot order is the whole trick
 
