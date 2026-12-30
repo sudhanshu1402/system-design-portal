@@ -1,5 +1,6 @@
 const meta = {
-  "index": "Welcome",
+  "*": { theme: { layout: "full", navbar: false, footer: false, pagination: false, sidebar: false, toc: false, timestamp: false } },
+  "index": "Systems Architecture",
   "auth-stack": "Enterprise Auth Gateway",
   "queue-engine": "Distributed Queue Engine",
   "mongo-sharding": "Multi-Region Sharding",

@@ -2,11 +2,15 @@
 description: "MongoDB Atlas zone-sharding patterns for data residency: tenant data pinned to its legal jurisdiction behind a single connection string."
 ---
 
+import { Lab, Blueprint } from '../labs/Portal'
+
 # Multi-Region Sharding
 
 MongoDB Atlas zone-sharding patterns for data residency. Tenant data is physically pinned to its legal jurisdiction while the application still sees one connection string.
 
 Code: [github.com/sudhanshu1402/multi-region-mongo-patterns](https://github.com/sudhanshu1402/multi-region-mongo-patterns)
+
+<Lab system="mongo-sharding" />
 
 ## The problem
 
@@ -17,6 +21,8 @@ Zone sharding puts the boundary in the data layer instead. One logical cluster, 
 What is in the repository is the schemas, the compound shard keys and the query patterns. Zone routing only actually happens on a real Atlas cluster with zones configured; locally a single MongoDB instance stands in for the topology. It's a patterns reference, not a compliance product.
 
 ## Architecture
+
+<Blueprint>
 
 ```mermaid
 graph TB
@@ -39,6 +45,8 @@ graph TB
     style USA fill:#059669,color:#fff
     style KSA fill:#dc2626,color:#fff
 ```
+
+</Blueprint>
 
 ## The shard key is the whole design
 
@@ -71,7 +79,7 @@ Always include `region`. That's the entire discipline this pattern asks of appli
 
 **Region denormalized onto both Tenant and User.** The tenant already knows its region, so storing it again on the user is redundant data that can, in principle, disagree with itself. The alternative is a lookup into `tenants` before every user query just to learn which shard the user is allowed to be on: a cross-shard read to route a read. The redundancy is the cheaper correctness problem, and it's contained by enforcing the invariant at write time.
 
-**Residency enforced at write time, not by convention.** `POST /users` returns 409 if the user's region doesn't match its tenant's zone, and 404 if the tenant doesn't exist. This is what keeps the denormalized copy honest: a record can't physically land in a zone that violates its tenant's residency, so the two copies can't drift.
+**Residency enforced at write time, not by convention.** `POST /api/v1/users` returns 409 if the user's region doesn't match its tenant's zone, and 404 if the tenant doesn't exist. This is what keeps the denormalized copy honest: a record can't physically land in a zone that violates its tenant's residency, so the two copies can't drift.
 
 **`nearest` read preference, with a strict fallback.** Reads go to the lowest-latency member, which is the point of having replicas in-region. `resolveReadPreference` falls back to `nearest` on any typo or wrong case rather than throwing, so a malformed config degrades to a sane default instead of taking reads down.
 
@@ -84,7 +92,7 @@ Always include `region`. That's the entire discipline this pattern asks of appli
 | User region mismatches tenant zone | 409 at write, nothing stored |
 | Unknown tenant | 404 |
 | Read preference misconfigured | falls back to `nearest` |
-| Query omits `region` | succeeds, but scatter-gathers every shard |
+| Direct database query omits `region` | can reach every shard. The HTTP read route requires a region |
 | One region's shard unavailable | that region's traffic fails; other regions keep serving |
 
 The last two rows are the interesting ones. Omitting `region` is a performance and cost failure that no test will catch for you, and per-region isolation is a benefit and a limitation at once: EU stays up when Virginia doesn't, and nothing can serve EU data from Virginia even if you want it to.

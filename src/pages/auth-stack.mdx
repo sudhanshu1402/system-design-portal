@@ -2,11 +2,15 @@
 description: "A B2B SSO gateway that turns per-customer SAML 2.0 assertions into one uniform internal JWT, with SCIM 2.0 provisioning and per-tenant config from AWS Secrets Manager."
 ---
 
+import { Lab, Blueprint } from '../labs/Portal'
+
 # Enterprise Auth Gateway
 
 A B2B SSO gateway. Each customer's SAML 2.0 assertions become one uniform internal JWT, SCIM 2.0 handles user provisioning, and per-tenant configuration is resolved from AWS Secrets Manager at runtime.
 
 Code: [github.com/sudhanshu1402/enterprise-auth-stack](https://github.com/sudhanshu1402/enterprise-auth-stack)
+
+<Lab system="auth-stack" />
 
 ## The problem
 
@@ -17,6 +21,8 @@ The first is configuration sprawl: a tenant config per customer, checked in, red
 So the gateway treats tenant identity config as runtime data, and treats SAML as a detail that stops at its own boundary. Downstream services receive one token shape and never learn what an assertion is.
 
 ## Architecture
+
+<Blueprint>
 
 ```mermaid
 graph TB
@@ -36,6 +42,8 @@ graph TB
     style IdP fill:#0052cc,color:#fff
     style JWT fill:#059669,color:#fff
 ```
+
+</Blueprint>
 
 ## One login, step by step
 

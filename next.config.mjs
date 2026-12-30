@@ -9,7 +9,7 @@ export default withNextra({
   reactStrictMode: true,
   // Keeps Nextra's _meta.ts out of Next 15's page type-check; its loader still reads it.
   pageExtensions: ['tsx', 'mdx'],
-  basePath: '/system-design-portal',
+  basePath: process.env.VERCEL === '1' ? '' : '/system-design-portal',
   output: 'export',
   trailingSlash: true,
   images: {
